@@ -1,14 +1,22 @@
-# Python & Environment
+# Python & environment
 .env
+venv/
+.venv/
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
 
 # Streamlit
 .streamlit/
 
-# OS Files
+# OS
 .DS_Store
 Thumbs.db
+
+# Case data is not redistributed with the code. Tests build their own synthetic fixture
+# (tests/fixture.py), so the suite runs on a clean checkout without it.
+data/*.csv
+
+# Challenge source documents — reference only, not part of the submission.
+tasks/

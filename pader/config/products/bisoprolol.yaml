@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------------------------
+# Product metadata.
+#
+# None of this is derivable from the ICSR dataset — a line listing carries cases, not marketing
+# authorisation details. It therefore lives in configuration, and anything genuinely unknown is
+# left null so the report prints "Not supplied" rather than a fabricated identifier.
+#
+# An earlier version of this system hardcoded an NDA number and a marketing authorisation holder
+# in Python. Both were invented. A periodic report asserting the wrong application number is worse
+# than one asserting none.
+# ---------------------------------------------------------------------------------------------
+
+product_name: Bisoprolol
+active_substance: Bisoprolol fumarate
+
+# Not supplied with the exercise dataset. Populate before any real submission.
+application_number: null
+marketing_authorisation_holder: null
+approval_date_us: null
+marketing_date_us: null
+approved_indications: null
+dosage_forms: null
+
+provenance_note: >
+  Product identity is supplied by configuration. The source dataset contains no product,
+  application or authorisation fields, so no value here is derived from the case data.

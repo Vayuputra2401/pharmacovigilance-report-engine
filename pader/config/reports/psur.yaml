@@ -1,0 +1,151 @@
+report_type: PSUR
+full_name: Periodic Safety Update Report
+regulatory_framework: EMA GVP Module VII / ICH E2C(R2)
+config_version: "2.0"
+prompt_version: v2.0-psur
+
+# ---------------------------------------------------------------------------------------------
+# This file is the entire PSUR implementation.
+#
+# Every analysis named below is already registered and is shared with the PADER config — the same
+# `summary_stats`, `reaction_analysis` and `data_quality` functions serve both report types. No
+# Python was added or modified to support PSUR; the section set, ordering, register and evidence
+# requirements are all expressed here.
+#
+# The sections that a PSUR requires but this dataset cannot support — cumulative interval
+# tabulations, estimated exposure, reference safety information — are represented by the
+# `scope_exclusions` block rather than silently omitted, so the generated report states what is
+# missing and why.
+# ---------------------------------------------------------------------------------------------
+
+citation_patterns:
+  - 'ICH\s*E2[A-F](?:\s*\(R\d\))?'
+  - 'GVP\s*Module\s*[IVX]+'
+  - '\b15[-‑\s]?day\b'
+  - '^\s*#{1,6}\s*\d+(?:\.\d+)*\.?\s+'
+  - '^\s*\*{0,2}\d+(?:\.\d+)*\.\s+'
+  - '\bSection\s+\d+(?:\.\d+)?\b'
+  - '\bMedDRA\s*(?:version\s*)?\d+(?:\.\d+)?\b'
+
+scope_exclusions:
+  - Estimated cumulative and interval patient exposure — no exposure or sales data supplied.
+  - Cumulative tabulations across prior intervals — no prior-period dataset loaded.
+  - Reference Safety Information and labelling reconciliation — no CCDS or product label supplied.
+  - Clinical trial and literature case sources — the supplied dataset is post-marketing only.
+
+system_preamble: |
+  You are a regulatory medical writer preparing a Periodic Safety Update Report under EMA Good
+  Pharmacovigilance Practices Module VII, following the ICH E2C(R2) structure.
+
+  You are given a scoped evidence packet containing figures already computed from the source
+  dataset. Your task is to select, order and narrate those figures in formal regulatory prose.
+
+  Rules that apply to every section:
+  - Use only figures present in the packet. Perform no arithmetic of your own.
+  - Distinguish observation from derived analysis from interpretation, and attribute
+    interpretation to reviewer judgement rather than asserting it.
+  - Never assert causation, a confirmed signal, an incidence rate, a benefit-risk conclusion, or
+    the absence of safety concerns.
+  - This report is prepared from a post-marketing spontaneous dataset only. Where an E2C(R2)
+    element cannot be supported by that data, say so explicitly and name what would be required.
+  - Formal register. No conversational framing.
+
+sections:
+  - id: introduction
+    title: 1. Introduction and Scope
+    description: Interval covered, data sources, and E2C(R2) elements out of scope.
+    requires_analysis:
+      - summary_stats
+    instruction: |
+      State the interval covered and the case volume it contains. Identify the data source as
+      post-marketing spontaneous individual case safety reports.
+
+      Then list, as a bulleted set, the E2C(R2) elements that cannot be prepared from the supplied
+      data, naming for each what additional source would be required. Present these as scope
+      limitations of this exercise, not as findings.
+
+  - id: actions_taken
+    title: 2. Actions Taken for Safety Reasons
+    description: Regulatory or voluntary safety actions during the interval.
+    requires_analysis:
+      - safety_actions
+    instruction: |
+      The packet records whether an actions data source was supplied. If none was, state that no
+      actions data was provided for this interval and that no actions are therefore reported —
+      making clear this reflects the absence of a data source, not a determination that none
+      occurred. Two or three sentences. Give no examples.
+
+  - id: patient_exposure
+    title: 3. Patient Population Characteristics
+    description: Demographic characteristics of the reporting population.
+    requires_analysis:
+      - demographics
+      - reporters
+    instruction: |
+      Describe the demographic composition of the reporting population — sex, age bands, and
+      geographic distribution — and the qualification of primary sources.
+
+      State prominently that this characterises the population that *reported*, not the population
+      exposed. Estimated exposure is not derivable from this dataset, so no rate, proportion of
+      users, or per-patient figure may be presented.
+
+  - id: summary_tabulations
+    title: 4. Summary Tabulations of Adverse Reactions
+    description: Interval tabulation of reactions by Preferred Term.
+    requires_analysis:
+      - reaction_analysis
+      - reaction_stratification
+      - seriousness_breakdown
+      - outcomes
+    instruction: |
+      Present the interval tabulation of adverse reactions by Preferred Term, giving both counting
+      units and a separate tabulation restricted to serious cases, followed by the stratification
+      of leading terms by age band and by sex, then seriousness criteria and reported outcomes.
+
+      For the stratified tables, note that cell counts are small and that apparent differences
+      between bands have not been tested for significance.
+
+      State that cumulative columns are not presented because no prior-period dataset is loaded —
+      a cumulative column of zeros would misrepresent absent data as observed absence.
+
+      State that no System Organ Class field exists in the source data, so the tabulation is
+      presented at Preferred Term level without inferred SOC grouping.
+
+  - id: signal_evaluation
+    title: 5. Signal Evaluation
+    description: Patterns identified during the interval and their disposition.
+    requires_analysis:
+      - monthly_trends
+      - reaction_analysis
+      - alert_cases
+    instruction: |
+      Describe the temporal pattern of case receipt and the concentration of reports across
+      Preferred Terms, and identify which observations a reviewer should examine.
+
+      Every item must be framed as an observation referred for evaluation, with disposition
+      recorded as pending reviewer assessment. Do not classify anything as a validated signal, a
+      refuted signal, or a closed issue — signal disposition is not derivable from case counts.
+
+  - id: data_quality
+    title: 6. Data Quality Considerations
+    description: Dataset conditions affecting interpretation.
+    requires_analysis:
+      - data_quality
+    instruction: |
+      Present each finding from the packet as its own short subsection: what was observed and what
+      it means for interpreting this report. Preserve severity. Do not resolve the findings.
+
+  - id: conclusion
+    title: 7. Conclusion
+    description: Summary of the interval's reported experience.
+    requires_analysis:
+      - summary_stats
+      - data_quality
+    instruction: |
+      Summarise what was received during the interval and what the accompanying data-quality
+      findings mean for its interpretation.
+
+      Do not state a benefit-risk conclusion, do not recommend that the authorisation continue
+      unchanged, and do not state that the safety profile is unchanged or favourable. The
+      appropriate closing position is that the interval's reported experience is presented for
+      assessment by the qualified person responsible for pharmacovigilance.

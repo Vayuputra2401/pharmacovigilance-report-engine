@@ -1,1 +1,1 @@
-"""tests package init."""
+"""Test suite for the pader package."""

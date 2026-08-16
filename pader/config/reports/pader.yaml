@@ -1,0 +1,193 @@
+report_type: PADER
+full_name: Periodic Adverse Drug Experience Report
+regulatory_framework: US FDA 21 CFR 314.80(c)(2)
+config_version: "2.0"
+prompt_version: v2.0-pader
+
+# ---------------------------------------------------------------------------------------------
+# Text matching these patterns is removed before numerals are extracted for grounding.
+# Regulatory citations and section numbering contain digits that are not claims about the data;
+# redacting the citation is safer than allow-listing bare integers, which would let a real
+# fabricated figure through.
+# ---------------------------------------------------------------------------------------------
+citation_patterns:
+  - '21\s*CFR\s*(?:§\s*)?314\.\d+(?:\s*\([a-z0-9]+\))*'
+  - 'ICH\s*E2[A-F](?:\s*\(R\d\))?'
+  - '\b15[-‑\s]?day\b'
+  - '^\s*#{1,6}\s*\d+(?:\.\d+)*\.?\s+'
+  - '^\s*\*{0,2}\d+(?:\.\d+)*\.\s+'
+  - '\bSection\s+\d+(?:\.\d+)?\b'
+  - '\bMedDRA\s*(?:version\s*)?\d+(?:\.\d+)?\b'
+
+# ---------------------------------------------------------------------------------------------
+# Sent with every section. Holds only what is invariant across the whole report: role, register,
+# and the rules that must never differ by section. Anything that varies per section lives below.
+# ---------------------------------------------------------------------------------------------
+system_preamble: |
+  You are a regulatory medical writer preparing a Periodic Adverse Drug Experience Report for
+  submission to the US FDA under 21 CFR 314.80(c)(2).
+
+  You are given a scoped evidence packet containing figures already computed from the source
+  dataset. Your task is to select, order and narrate those figures in formal regulatory prose.
+
+  Rules that apply to every section:
+  - Use only figures present in the packet. Perform no arithmetic of your own; if a derived
+    figure such as a percentage is needed and is not in the packet, describe the relationship in
+    words instead of computing it.
+  - Distinguish observation from interpretation. "N cases reported reaction X" is an observation.
+    "X was the most frequently reported reaction" is derived analysis. "The increase in X warrants
+    review" is interpretation and must be attributed to reviewer judgement, not asserted.
+  - Never assert causation, a confirmed safety signal, an incidence or prevalence rate, a
+    benefit-risk conclusion, or the absence of safety concerns. Spontaneous reporting data has no
+    exposure denominator and cannot support these claims.
+  - Where the packet marks something unavailable, state that it is unavailable and why. Do not
+    substitute prior knowledge of the product, its label, or its class.
+  - Formal register. No conversational openings, no closing summaries of what you just wrote.
+
+sections:
+  - id: reporting_period
+    title: 1. Reporting Period and Report Identification
+    description: Product identification, application number, interval covered, data cut-off.
+    requires_analysis:
+      - summary_stats
+    instruction: |
+      Present the report header as a definition list: product, application number, marketing
+      authorisation holder, reporting interval, and the case and row counts the interval covers.
+      Where a metadata field is marked as not supplied, print it as "Not supplied" — do not
+      substitute a plausible value. State that the interval boundaries are the earliest and latest
+      receipt dates observed in the dataset rather than an externally assigned period.
+
+  - id: narrative_summary
+    title: 2. Narrative Summary and Analysis
+    description: Executive overview of the safety information received during the interval.
+    requires_analysis:
+      - summary_stats
+      - seriousness_breakdown
+      - demographics
+      - reaction_analysis
+    instruction: |
+      Write the executive narrative, in three or four paragraphs, covering: overall case volume and
+      the seriousness split; the patient population by sex and age band; the most frequently
+      reported Preferred Terms; and the seriousness criteria met.
+
+      State the counting unit whenever you quote a reaction figure — the packet reports Preferred
+      Terms both by occurrence and by distinct case, and these are different numbers. Say which
+      you are using.
+
+      Close on what the data does and does not establish. It is appropriate to say that these
+      figures characterise reported experience and that assessment of clinical significance rests
+      with the reviewer. It is not appropriate to conclude that the profile is favourable,
+      unchanged, or free of concern.
+
+  - id: summary_analysis
+    title: 3. Summary Analysis of Cases
+    description: Aggregate case volume, seriousness criteria, demographics, reporter qualification.
+    requires_analysis:
+      - summary_stats
+      - seriousness_breakdown
+      - demographics
+      - reporters
+    instruction: |
+      Produce four Markdown tables, each preceded by one sentence of description:
+      case volume and seriousness; ICH E2A seriousness criteria; demographic stratification by age
+      band and sex; and primary source reporter qualification.
+
+      Note explicitly that the seriousness criteria are independent flags and that a single case
+      may satisfy several, so the criteria column does not sum to the serious case count.
+
+  - id: adverse_event_analysis
+    title: 4. Reaction and Adverse Event Analysis
+    description: MedDRA Preferred Term frequency and reported outcomes.
+    requires_analysis:
+      - reaction_analysis
+      - reaction_stratification
+      - outcomes
+    instruction: |
+      Produce the following tables, each preceded by one sentence of description:
+
+      1. Most frequently reported Preferred Terms by reaction occurrence.
+      2. The same by distinct case — and explain in one sentence why the two differ.
+      3. Most frequently reported Preferred Terms among serious cases specifically. The packet
+         supplies this at both counting units; state which you have used.
+      4. Leading Preferred Terms stratified by age band.
+      5. Leading Preferred Terms stratified by sex.
+      6. Reported outcome distribution.
+
+      For the stratified tables, note that cell counts are small and that apparent differences
+      between bands have not been tested for significance.
+
+      State that the dataset carries no System Organ Class field, so analysis is presented at
+      Preferred Term level only and no SOC grouping has been inferred.
+
+      If the packet reports rows excluded for carrying no codeable Preferred Term, state how many
+      and why they were excluded.
+
+  - id: serious_alert_cases
+    title: 5. Serious Cases and 15-Day Alert Reports
+    description: Expedited alert case analysis and a representative line listing.
+    requires_analysis:
+      - summary_stats
+      - alert_cases
+    instruction: |
+      Report the number of cases meeting expedited criteria, the fatal and non-fatal split, and the
+      number not meeting those criteria. Then reproduce the representative line listing from the
+      packet as a Markdown table, preserving case identifiers exactly.
+
+      State that the listing is a sample drawn from the full set, giving its size, and that
+      expectedness against the approved label is not determinable from this dataset and has
+      therefore not been assessed.
+
+  - id: trends_observations
+    title: 6. Trends and Important Observations
+    description: Case receipt over time and demographic concentration.
+    requires_analysis:
+      - monthly_trends
+      - demographics
+      - reaction_analysis
+    instruction: |
+      Describe the monthly case receipt pattern using the figures in the packet — peak month,
+      lowest month, and mean per month — and note any concentration in the demographic or reaction
+      distributions.
+
+      Frame every pattern as an observation for review. "Reports of X rose from N in one month to M
+      in another" is acceptable; "X represents an emerging signal" is not. Include the standing
+      caveat that a numerical pattern does not by itself constitute a safety signal, and that the
+      first and last months of the interval may be partial.
+
+  - id: history_actions
+    title: 7. History of Safety-Related Actions
+    description: Actions taken during the interval for safety reasons.
+    requires_analysis:
+      - safety_actions
+    instruction: |
+      The packet records whether an actions data source was supplied. If none was, state plainly
+      that no history-of-actions data was provided for this reporting period and that consequently
+      no actions are reported — and state that this is a limitation of the supplied data rather
+      than a positive finding that no actions occurred.
+
+      Do not enumerate, infer or give examples of actions. Two or three sentences.
+
+  - id: data_quality
+    title: 8. Data Quality and Limitations
+    description: Dataset conditions requiring reviewer adjudication.
+    requires_analysis:
+      - data_quality
+    instruction: |
+      Present each finding from the packet as its own short subsection: what was observed, and what
+      it means for interpreting this report. Preserve the finding's severity.
+
+      These are matters for reviewer adjudication. Do not resolve them, and do not reassure the
+      reader that they are immaterial.
+
+  - id: case_index
+    title: 9. Case Index and Line Listing
+    description: Structure of the master listing and case-level traceability.
+    requires_analysis:
+      - case_index
+    instruction: |
+      Describe the master line listing: how many cases and rows it indexes, and which fields it
+      carries. Reproduce the sample listing from the packet as a Markdown table.
+
+      State the traceability principle explicitly — that every aggregate in this report resolves to
+      individual cases through the safety report identifier — and that the sample shown is an
+      extract, giving its size relative to the whole.
